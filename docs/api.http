@@ -1,0 +1,129 @@
+### أمثلة نداءات API مسار — تعمل مباشرة من VS Code (امتداد REST Client)
+### أو أي عميل HTTP. الخادم الافتراضي: localhost:3001
+
+@host = http://localhost:3001
+@adminKey = ضع-ADMIN_KEY-هنا
+
+### صحة الخدمة
+GET {{host}}/health
+
+### وصف الخدمة والإجراءات والتنويه الإرشادي
+GET {{host}}/v1/meta
+
+### نبض المنصة — أعداد حقيقية من الكتالوج والبلاغات
+GET {{host}}/v1/pulse
+
+### كل الإجراءات المرجعية
+GET {{host}}/v1/procedures
+
+### تفصيل إجراء كامل — قيد مولود جديد
+GET {{host}}/v1/procedures/birth-registration
+
+### تفصيل إجراء — تجديد جواز سفر (بمسار الفقدان وتصحيح البيانات)
+GET {{host}}/v1/procedures/passport-renewal
+
+### حل خطة شخصية — مولود تحت السنة وشهادة زواج موثقة (القيد المتأخر مستبعد)
+POST {{host}}/v1/resolve
+Content-Type: application/json
+
+{
+  "procedure": "birth-registration",
+  "answers": {"q_child_age": "under_1y", "q_marriage_cert": true, "q_home_birth": false},
+  "completed": []
+}
+
+### حل خطة شخصية — قيد متأخر بعد سنة مع اكتمال الخطوات الأولى
+POST {{host}}/v1/resolve
+Content-Type: application/json
+
+{
+  "procedure": "birth-registration",
+  "answers": {"q_child_age": "from_1y", "q_marriage_cert": true, "q_home_birth": false},
+  "completed": ["s_notice", "s_ids", "s_office"]
+}
+
+### حل خطة — جواز فاقد مع تغير البيانات (بلاغ الفقدان + التصحيح أولًا)
+POST {{host}}/v1/resolve
+Content-Type: application/json
+
+{
+  "procedure": "passport-renewal",
+  "answers": {"q_old_available": false, "q_data_changed": true},
+  "completed": []
+}
+
+### إجابات فاسدة — سؤال غير معروف (400 بتفاصيل عربية)
+POST {{host}}/v1/resolve
+Content-Type: application/json
+
+{
+  "procedure": "birth-registration",
+  "answers": {"q_ghost": true},
+  "completed": []
+}
+
+### إجراء غير معروف (404)
+POST {{host}}/v1/resolve
+Content-Type: application/json
+
+{
+  "procedure": "ghost",
+  "answers": {},
+  "completed": []
+}
+
+### البلاغات المنشورة بعد المراجعة (عام)
+GET {{host}}/v1/reports?limit=10
+
+### البلاغات المنشورة لإجراء محدد
+GET {{host}}/v1/reports?procedure=birth-registration
+
+### إرسال بلاغ تصحيح (يبقى بانتظار المراجعة البشرية)
+POST {{host}}/v1/reports
+Content-Type: application/json
+
+{
+  "procedure": "national-id",
+  "section": "step",
+  "targetId": "s_collect",
+  "message": "الاستلام في بعض الفروع يتطلب إيصال التقديم — يُستحسن ذكر ذلك.",
+  "contact": "name@example.com"
+}
+
+### بلاغ على خطوة غير موجودة (400 بتفصيل المسار)
+POST {{host}}/v1/reports
+Content-Type: application/json
+
+{
+  "procedure": "national-id",
+  "section": "step",
+  "targetId": "s_ghost",
+  "message": "بلاغ على خطوة غير موجودة في الإجراء"
+}
+
+### لوحة المشرف: البلاغات المعلقة
+GET {{host}}/v1/admin/reports?status=pending
+x-admin-key: {{adminKey}}
+
+### اعتماد بلاغ (ضع المعرف من قائمة المعلقة)
+POST {{host}}/v1/admin/reports/ضع-المعرف-هنا/review
+Content-Type: application/json
+x-admin-key: {{adminKey}}
+
+{
+  "status": "approved",
+  "reviewNote": "متوافق مع التنظيم المعلن في الفرع"
+}
+
+### رفض بلاغ بسبب موثق
+POST {{host}}/v1/admin/reports/ضع-المعرف-هنا/review
+Content-Type: application/json
+x-admin-key: {{adminKey}}
+
+{
+  "status": "rejected",
+  "reviewNote": "لا يستند إلى تنظيم معلوم — يرجى إسناد البلاغ"
+}
+
+### مراجعة مكررة (409 تعارض)
+### أعد نداء المسار السابق على نفس البلاغ بعد اعتماده
